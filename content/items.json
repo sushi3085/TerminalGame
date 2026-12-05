@@ -36,6 +36,17 @@
     "description": "泛著藍光的泉水。恢復 15 點 MP。"
   },
   {
+    "id": "returnWing",
+    "name": "歸途之羽",
+    "kind": "Consumable",
+    "price": 25,
+    "target": "Self",
+    "effect": {
+      "kind": "Return"
+    },
+    "description": "向羽毛許願，就會回到最後休息的地方。只能在野外與迷宮使用。"
+  },
+  {
     "id": "antidote",
     "name": "解毒草",
     "kind": "Consumable",

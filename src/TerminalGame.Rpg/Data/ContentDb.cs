@@ -207,6 +207,10 @@ public sealed class ContentDb
         foreach (SkillDef skill in skillMap.Values)
         {
             checkEffect(skill.effect, $"skill '{skill.id}'");
+            if (skill.effect.kind == EffectKind.Return)
+            {
+                errors.Add($"skill '{skill.id}': Return is an item-only effect");
+            }
         }
 
         foreach (ItemDef item in itemMap.Values)

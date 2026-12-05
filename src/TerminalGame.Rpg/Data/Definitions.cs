@@ -46,6 +46,12 @@ public enum EffectKind
 
     /// <summary>Brings a fallen ally back with power% of max HP (at least 1). Only fallen allies can be targeted.</summary>
     Revive,
+
+    /// <summary>
+    /// Field only: takes the whole party back to where it last rested (<c>GameSession.respawnLocationId</c>).
+    /// Cannot be used in battle or in a town. <see cref="EffectDef.power"/> is ignored.
+    /// </summary>
+    Return,
 }
 
 /// <summary>Damage element. Enemies list what they are weak to (×1.5) or resist (×0.5).</summary>
@@ -150,7 +156,7 @@ public sealed record ItemDef
     /// <summary>Consumables only.</summary>
     public EffectDef? effect { get; init; }
 
-    public bool usableInBattle => kind == ItemKind.Consumable && effect is not null;
+    public bool usableInBattle => kind == ItemKind.Consumable && effect is not null && effect.kind != EffectKind.Return;
 }
 
 public sealed record SkillLearnDef

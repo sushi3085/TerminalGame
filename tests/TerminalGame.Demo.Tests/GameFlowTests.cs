@@ -169,6 +169,27 @@ public sealed class GameFlowTests : IDisposable
     }
 
     [Fact]
+    public void returnWingFromThePartyMenuWalksBackToTheLastInn()
+    {
+        GameSession session = startAt("woodsPath");
+        session.inventory.entries.ToList().ForEach(e => session.inventory.remove(e.itemId, e.count));
+        session.inventory.add("returnWing");
+        pressEnterUntil(atActions);
+
+        press(Key.Tab, Key.Enter); // 道具
+        Assert.Contains("歸途之羽 x1", screen);
+        press(Key.Enter);
+        pressEnterUntil("回到晨曦鎮？");
+        press(Key.Enter); // 是
+        List<string> screens = pressEnterUntil(atActions);
+
+        Assert.Contains(screens, s => s.Contains("把隊伍帶回了晨曦鎮"));
+        Assert.Equal("dawnTown", session.locationId);
+        Assert.False(session.inventory.has("returnWing"));
+        Assert.Equal("dawnTown", ((LocationScene)app.currentScene!).place.id);
+    }
+
+    [Fact]
     public void titleOffersContinueOnlyWithASave()
     {
         app.pushScene(new TitleScene(game));

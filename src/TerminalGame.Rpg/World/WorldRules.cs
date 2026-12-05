@@ -92,11 +92,36 @@ public static class ShopRules
 /// <summary>Using healing items and skills from the party menu, outside battle.</summary>
 public static class FieldRules
 {
-    public static bool isFieldEffect(EffectDef? effect) => effect?.kind is EffectKind.Heal or EffectKind.RestoreMp or EffectKind.Revive;
+    public static bool isFieldEffect(EffectDef? effect) =>
+        effect?.kind is EffectKind.Heal or EffectKind.RestoreMp or EffectKind.Revive or EffectKind.Return;
 
     public static bool usableInField(ItemDef item) => item.kind == ItemKind.Consumable && isFieldEffect(item.effect);
 
     public static bool usableInField(SkillDef skill) => isFieldEffect(skill.effect);
+
+    /// <summary>Where a <see cref="EffectKind.Return"/> item would take the party right now, or null if it would not work here.</summary>
+    public static LocationDef? returnDestination(GameSession session)
+    {
+        LocationDef here = session.currentLocation();
+        if (here.kind == LocationKind.Town || session.respawnLocationId is not string target || target == here.id)
+        {
+            return null;
+        }
+
+        return session.content.location(target);
+    }
+
+    /// <summary>Consumes one <see cref="EffectKind.Return"/> item and moves the party to where it last rested.</summary>
+    public static LocationDef useReturnItem(GameSession session, ItemDef item)
+    {
+        if (item.effect?.kind != EffectKind.Return || returnDestination(session) is not LocationDef destination || !session.inventory.remove(item.id))
+        {
+            throw new InvalidOperationException($"cannot use {item.id} here");
+        }
+
+        session.locationId = destination.id;
+        return destination;
+    }
 
     /// <summary>Whether <paramref name="target"/> would gain anything (fallen members can only be revived).</summary>
     public static bool wouldHelp(EffectDef effect, PartyMember target) => effect.kind switch
@@ -110,7 +135,7 @@ public static class FieldRules
     /// <summary>Consumes one <paramref name="item"/> on <paramref name="target"/> (or the whole party for All* items).</summary>
     public static IReadOnlyList<(PartyMember member, int amount)> useItem(GameSession session, ItemDef item, PartyMember target)
     {
-        if (!usableInField(item) || !session.inventory.remove(item.id))
+        if (!usableInField(item) || item.effect!.kind == EffectKind.Return || !session.inventory.remove(item.id))
         {
             throw new InvalidOperationException($"cannot use {item.id} here");
         }

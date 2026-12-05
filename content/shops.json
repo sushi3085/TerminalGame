@@ -7,7 +7,8 @@
       "hiPotion",
       "antidote",
       "mintLeaf",
-      "ether"
+      "ether",
+      "returnWing"
     ]
   },
   {
@@ -31,6 +32,7 @@
       "antidote",
       "mintLeaf",
       "ether",
+      "returnWing",
       "phoenixDown"
     ]
   },
@@ -56,6 +58,7 @@
       "antidote",
       "mintLeaf",
       "ether",
+      "returnWing",
       "hiEther",
       "phoenixDown"
     ]
@@ -80,6 +83,7 @@
     "items": [
       "hiPotion",
       "ether",
+      "returnWing",
       "hiEther",
       "phoenixDown",
       "elixir",

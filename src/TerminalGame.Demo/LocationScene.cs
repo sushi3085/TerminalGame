@@ -85,6 +85,13 @@ public sealed class LocationScene : Scene
 
     public override void onResume()
     {
+        if (session.locationId != location.id)
+        {
+            // Moved from the party menu (歸途之羽).
+            application!.replaceScene(new LocationScene(game, openingMessage: $"（羽毛化作一道光，把隊伍帶回了{session.currentLocation().name}。）"));
+            return;
+        }
+
         refreshStatus();
         Action? next = onResumeAction;
         onResumeAction = null;

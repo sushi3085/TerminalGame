@@ -111,12 +111,30 @@ public sealed class PartyMenuScene : Scene
             return;
         }
 
-        Ui.showPicker(this, "道具", items.Select(e => MenuItem.of($"{e.item.name} x{e.count}")), i =>
+        LocationDef? home = FieldRules.returnDestination(session);
+        Ui.showPicker(this, "道具", items.Select(e => MenuItem.of($"{e.item.name} x{e.count}", e.item.effect!.kind != EffectKind.Return || home is not null)), i =>
         {
             ItemDef item = items[i].item;
+            if (item.effect!.kind == EffectKind.Return)
+            {
+                returnHome(item, home!);
+                return;
+            }
+
             chooseMember(item.effect!, target => report(FieldRules.useItem(session, item, target), item.effect!));
         });
     }
+
+    /// <summary>Asks, then moves the party; the location scene below notices the move when this menu closes.</summary>
+    private void returnHome(ItemDef item, LocationDef home) =>
+        Ui.confirm(this, $"回到{home.name}？", yes =>
+        {
+            if (yes)
+            {
+                FieldRules.useReturnItem(session, item);
+                application!.popScene();
+            }
+        });
 
     private void castSkill()
     {

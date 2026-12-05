@@ -19,6 +19,7 @@ internal static class TestContent
         [
           { "id": "potion", "name": "Potion", "kind": "Consumable", "price": 10, "effect": { "kind": "Heal", "power": 30 } },
           { "id": "ether", "name": "Ether", "kind": "Consumable", "price": 20, "effect": { "kind": "RestoreMp", "power": 10 } },
+          { "id": "wing", "name": "Wing", "kind": "Consumable", "price": 5, "target": "Self", "effect": { "kind": "Return" } },
           { "id": "stick", "name": "Stick", "kind": "Equipment", "slot": "Weapon", "bonus": { "attack": 2 } },
           { "id": "blade", "name": "Blade", "kind": "Equipment", "slot": "Weapon", "bonus": { "attack": 10, "speed": -1 } },
           { "id": "plate", "name": "Plate", "kind": "Equipment", "slot": "Body", "bonus": { "defense": 5, "maxHp": 20 } }

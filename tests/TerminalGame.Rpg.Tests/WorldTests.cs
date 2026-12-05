@@ -26,6 +26,30 @@ public class WorldTests
     }
 
     [Fact]
+    public void returnWingTakesThePartyBackToTheRespawnPointOutsideTowns()
+    {
+        GameSession session = TestContent.session();
+        ItemDef wing = session.content.item("wing");
+        session.inventory.add("wing", 2);
+        Assert.Equal("town", session.respawnLocationId);
+        Assert.False(wing.usableInBattle);
+        Assert.True(FieldRules.usableInField(wing));
+
+        Assert.Null(FieldRules.returnDestination(session)); // already in town
+        Assert.Throws<InvalidOperationException>(() => FieldRules.useReturnItem(session, wing));
+
+        session.travel(session.currentLocation().exits[0]);
+        Assert.Equal("town", FieldRules.returnDestination(session)?.id);
+        Assert.Throws<InvalidOperationException>(() => FieldRules.useItem(session, wing, session.party[0]));
+
+        LocationDef home = FieldRules.useReturnItem(session, wing);
+
+        Assert.Equal("town", home.id);
+        Assert.Equal("town", session.locationId);
+        Assert.Equal(1, session.inventory.count("wing"));
+    }
+
+    [Fact]
     public void travelMovesTheParty()
     {
         GameSession session = TestContent.session();
