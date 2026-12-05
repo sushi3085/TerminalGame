@@ -55,7 +55,7 @@ public enum Terrain
 /// <item><c>A–Z 0–9</c>: markers. Each belongs to one exit or spot of the location (its <c>at</c>); a marker may cover
 /// several tiles, e.g. a whole map edge as one exit.</item>
 /// </list>
-/// Markers and <c>@</c> stand on the terrain of their first walkable neighbor, which is what shows when a spot is hidden.
+/// Markers and <c>@</c> stand on the most common walkable terrain around them, which is what shows when a spot is hidden.
 /// </summary>
 public sealed class LocationMap
 {
@@ -125,9 +125,14 @@ public sealed class LocationMap
             {
                 if (cells[x, y] == startMarker || isMarker(cells[x, y]))
                 {
+                    // The most common walkable neighbor (a marker on a road stands on the road, not the verge).
                     terrain[x, y] = new GridPoint(x, y).neighbors()
                         .Select(n => terrainAt(n))
-                        .FirstOrDefault(isWalkable, Terrain.Ground);
+                        .Where(isWalkable)
+                        .GroupBy(t => t)
+                        .OrderByDescending(g => g.Count())
+                        .Select(g => g.Key)
+                        .FirstOrDefault(Terrain.Ground);
                 }
             }
         }
@@ -207,21 +212,25 @@ public static class MapRules
 
     /// <summary>
     /// Visible exits travel and visible spots are solid; a hidden exit blocks (the way is closed) while a hidden spot
-    /// is just the ground it stands on.
+    /// is just the ground it stands on. A marker shared by story alternatives resolves in that order.
     /// </summary>
     public static TileUse useOf(this GameSession session, LocationDef location, LocationMap map, GridPoint p)
     {
         if (map.markerAt(p) is char marker)
         {
-            string at = marker.ToString();
-            if (location.exits.Any(e => e.at == at))
+            if (session.exitAt(location, map, p) is not null)
             {
-                return session.exitAt(location, map, p) is null ? TileUse.Blocked : TileUse.Exit;
+                return TileUse.Exit;
             }
 
             if (session.spotAt(location, map, p) is not null)
             {
                 return TileUse.Spot;
+            }
+
+            if (location.exits.Any(e => e.at == marker.ToString()))
+            {
+                return TileUse.Blocked;
             }
         }
 

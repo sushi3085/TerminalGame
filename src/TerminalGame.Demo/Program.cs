@@ -67,14 +67,19 @@ static void runSnapshot(ContentDb content)
     show("town: arrival", 5);
     press(Key.Enter);
     show("town: elder", 5);
-    pressEnterUntil("▶ 長老家");
-    show("town: actions");
+    pressEnterUntil("Enter 調查");
+    show("town: walking");
+    press(Key.Left, Key.Left, Key.Up);
+    show("town: a few steps");
     press(Key.Tab);
     show("party menu");
-    press(Key.Escape, Key.Down, Key.Down, Key.Down, Key.Down, Key.Down, Key.Down, Key.Enter); // leave for the forest
+    press(Key.Escape, Key.Escape);
+    show("town: command menu (X)");
+    press(Key.Down, Key.Down, Key.Down, Key.Down, Key.Down, Key.Down, Key.Down, Key.Enter); // leave for the forest
     show("woods: arrival", 5);
-    pressEnterUntil("▶ 調查樹樁");
-    press(Key.Down, Key.Down, Key.Down, Key.Enter); // search the area
+    pressEnterUntil("Enter 調查");
+    show("woods: walking");
+    press(Key.Escape, Key.Down, Key.Down, Key.Down, Key.Enter); // command menu → search the area
     pressEnterUntil("▶ 攻擊");
     show("battle: command menu");
     press(Key.Down, Key.Enter); // skills

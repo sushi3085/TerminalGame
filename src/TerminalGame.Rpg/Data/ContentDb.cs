@@ -343,8 +343,9 @@ public sealed class ContentDb
     /// <summary>Checks a location's walkable map and, if it is sound, keeps the parsed <see cref="LocationMap"/>.</summary>
     private void checkMap(LocationDef location, string owner, List<string> errors)
     {
-        List<(string at, string what)> markers = location.exits.Where(e => e.at is not null).Select(e => (e.at!, $"exit to '{e.to}'"))
-            .Concat(location.spots.Where(s => s.at is not null).Select(s => (s.at!, $"spot '{s.label}'")))
+        List<(string at, string what, bool conditional)> markers = location.exits.Where(e => e.at is not null)
+            .Select(e => (e.at!, $"exit to '{e.to}'", e.@if is not null))
+            .Concat(location.spots.Where(s => s.at is not null).Select(s => (s.at!, $"spot '{s.label}'", s.@if is not null)))
             .ToList();
         if (location.map.Count == 0)
         {
@@ -381,7 +382,7 @@ public sealed class ContentDb
             errors.Add($"{owner}: spot '{spot.label}' has no 'at' on the map");
         }
 
-        foreach ((string at, string what) in markers)
+        foreach ((string at, string what, _) in markers)
         {
             if (at.Length != 1 || !LocationMap.isMarker(at[0]))
             {
@@ -393,7 +394,9 @@ public sealed class ContentDb
             }
         }
 
-        foreach (IGrouping<string, (string at, string what)> shared in markers.GroupBy(m => m.at).Where(g => g.Count() > 1))
+        // Several owners may share a marker only as story alternatives (each with a condition), e.g. a sealed door
+        // that becomes an exit: the first visible exit wins, then the first visible spot.
+        foreach (IGrouping<string, (string at, string what, bool conditional)> shared in markers.GroupBy(m => m.at).Where(g => g.Count() > 1 && g.Any(m => !m.conditional)))
         {
             errors.Add($"{owner}: marker '{shared.Key}' is used by {string.Join(" and ", shared.Select(m => m.what))}");
         }
@@ -412,7 +415,7 @@ public sealed class ContentDb
         // party appears when it walks in through each exit.
         HashSet<string> exitMarkers = location.exits.Select(e => e.at!).ToHashSet();
         HashSet<GridPoint> reachable = MapRules.reachableFrom(map, start, m => exitMarkers.Contains(m.ToString()));
-        foreach ((string at, string what) in markers)
+        foreach ((string at, string what, _) in markers)
         {
             bool isExit = exitMarkers.Contains(at);
             bool ok = map.tilesOf(at[0]).Any(t => isExit ? reachable.Contains(t) : t.neighbors().Any(reachable.Contains));

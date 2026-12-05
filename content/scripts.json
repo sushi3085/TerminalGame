@@ -24,7 +24,7 @@
       "speaker": "[cyan]長老[/]"
     },
     {
-      "say": "[dim](按 Tab 或 M 可以打開隊伍選單。)[/]"
+      "say": "[dim](方向鍵移動，走到人或東西前面按 Enter 調查；走上地圖邊的[/][cyan]箭頭[/][dim]就會前往下一個地方。\n X 打開指令選單，Tab 或 M 打開隊伍選單。)[/]"
     },
     {
       "setFlag": "introDone"
