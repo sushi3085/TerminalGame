@@ -25,6 +25,7 @@ public sealed class LocationScene : Scene
     private readonly DialogueBox messages = new();
     private readonly MenuList actions = new();
     private readonly Label partyLine = new();
+    private readonly Label goalLine = new();
     private readonly List<Action> actionHandlers = new();
     private Action? afterMessage;
     private Action? onResumeAction;
@@ -45,6 +46,7 @@ public sealed class LocationScene : Scene
         ArtBlock art = new(string.Join("\n", location.art)) { layoutHeight = Length.fill() };
         StackPanel scenery = new(Orientation.Vertical);
         scenery.add(art);
+        scenery.add(goalLine);
         scenery.add(partyLine);
 
         actions.confirmed += i => actionHandlers[i]();
@@ -65,6 +67,9 @@ public sealed class LocationScene : Scene
         layout.theme = Palettes.forName(location.palette);
         root = layout;
     }
+
+    /// <summary>Appended to the exit or spot the current objective points to.</summary>
+    public const string goalMark = " [gold]★[/]";
 
     public LocationDef place => location;
 
@@ -113,6 +118,8 @@ public sealed class LocationScene : Scene
         string members = string.Join("  ", session.party.Select(m =>
             m.isAlive ? $"[gold]{m.name}[/] {m.hp}/{m.stats.maxHp}" : $"[dim]{m.name} 倒下[/]"));
         partyLine.setText($"{members}   [gold]{session.gold}[/] G");
+        string? objective = session.currentObjective();
+        goalLine.setText(objective is null ? "" : $"[dim]目標[/] {objective}");
     }
 
     private void say(string markup, string? speaker, Action then)
@@ -145,14 +152,15 @@ public sealed class LocationScene : Scene
     private void showActions()
     {
         List<(MenuItem item, Action handler)> entries = new();
+        (ExitDef? goalExit, SpotDef? goalSpot) = session.guidance(location);
         foreach (SpotDef spot in session.visibleSpots(location))
         {
-            entries.Add((MenuItem.of(spot.label), () => runScript(spot.script, showActions)));
+            entries.Add((MenuItem.of(spot.label + (ReferenceEquals(spot, goalSpot) ? goalMark : "")), () => runScript(spot.script, showActions)));
         }
 
         foreach (ExitDef exit in session.visibleExits(location))
         {
-            entries.Add((MenuItem.of($"[cyan]{session.exitLabel(exit)}[/]"), () => travel(exit)));
+            entries.Add((MenuItem.of($"[cyan]{session.exitLabel(exit)}[/]" + (ReferenceEquals(exit, goalExit) ? goalMark : "")), () => travel(exit)));
         }
 
         if (location.hasEncounters)

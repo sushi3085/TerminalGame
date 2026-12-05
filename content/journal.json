@@ -1,99 +1,147 @@
 {
   "objectives": [
     {
-      "text": "去長老家，聽聽長老有什麼事。"
+      "text": "去長老家，聽聽長老有什麼事。",
+      "goal": "dawnTown",
+      "goalSpot": "elderTalk"
     },
     {
       "if": "flag:introDone",
-      "text": "進入[green]低語森林[/]，尋找失蹤的琳。"
+      "text": "進入[green]低語森林[/]，尋找失蹤的琳。",
+      "goal": "woodsPath"
     },
     {
       "if": "flag:sawTracks",
-      "text": "順著腳印，前往[cyan]林間空地[/]。"
+      "text": "順著腳印，前往[cyan]林間空地[/]。",
+      "goal": "woodsClearing"
     },
     {
       "if": "flag:metRin",
-      "text": "和琳一起前往[cyan]森林深處[/]，查明異變的原因。"
+      "text": "和琳一起前往[cyan]森林深處[/]，查明異變的原因。",
+      "goal": "woodsDeep"
     },
     {
       "if": "flag:metRin && flag:sawHutMap",
-      "text": "前往森林深處的[red]蘑菇圈[/]——森林之主就在那裡。"
+      "text": "前往森林深處的[red]蘑菇圈[/]——森林之主就在那裡。",
+      "goal": "woodsDeep",
+      "goalSpot": "bossFight"
     },
     {
       "if": "flag:bossDefeated",
-      "text": "回[gold]晨曦鎮[/]向長老報告。"
+      "text": "回[gold]晨曦鎮[/]向長老報告。",
+      "goal": "dawnTown"
     },
     {
       "if": "flag:chapter1Done",
-      "text": "沿著南方大道，前往[cyan]河港村[/]。"
+      "text": "沿著南方大道，前往[cyan]河港村[/]。",
+      "goal": "riverPort"
     },
     {
       "if": "flag:portIntro",
-      "text": "到[cyan]河口沙洲[/]找護衛巴爾。"
+      "text": "到[cyan]河口沙洲[/]找護衛巴爾。",
+      "goal": "riverMouth"
     },
     {
       "if": "flag:metBal",
-      "text": "進入[cyan]沉船洞窟[/]，查明藍光的來源。"
+      "text": "進入[cyan]沉船洞窟[/]，查明藍光的來源。",
+      "goal": "wreckGalley",
+      "goalSpot": "winch"
     },
     {
       "if": "flag:metBal && flag:waterLowered",
-      "text": "積水退了。走下樓梯，前往[cyan]底艙[/]。"
+      "text": "積水退了。走下樓梯，前往[cyan]底艙[/]。",
+      "goal": "wreckHold",
+      "goalSpot": "serpentFight"
     },
     {
       "if": "flag:serpentDefeated",
-      "text": "回[gold]河港村[/]向港務長報告。"
+      "text": "回[gold]河港村[/]向港務長報告。",
+      "goal": "riverPort"
     },
     {
       "if": "flag:chapter2Done",
-      "text": "往東前往沙漠中的[cyan]砂岩城[/]。"
+      "text": "往東前往沙漠中的[cyan]砂岩城[/]。",
+      "goal": "sandstoneCity"
     },
     {
       "if": "flag:cityIntro",
-      "text": "到[cyan]學者館[/]，請薩德老先生看看黑色結晶。"
+      "text": "到[cyan]學者館[/]，請薩德老先生看看黑色結晶。",
+      "goal": "sandstoneCity",
+      "goalSpot": "archive"
     },
     {
       "if": "flag:scholarTalk",
-      "text": "到[cyan]神殿[/]找神官小雪。"
+      "text": "到[cyan]神殿[/]找神官小雪。",
+      "goal": "sandstoneCity",
+      "goalSpot": "temple"
     },
     {
       "if": "party:xue",
-      "text": "經過月影綠洲，前往[cyan]熾熱遺跡[/]。"
+      "text": "經過月影綠洲，前往[cyan]熾熱遺跡[/]。",
+      "goal": "ruinsWest",
+      "goalSpot": "moonPlate"
     },
     {
-      "if": "party:xue && (flag:ruinsWest || flag:ruinsEast)",
-      "text": "啟動另一側的石台，打開大迴廊的石門。"
+      "if": "party:xue && flag:ruinsWest",
+      "text": "啟動另一側的石台，打開大迴廊的石門。",
+      "goal": "ruinsEast",
+      "goalSpot": "sunPlate"
+    },
+    {
+      "if": "party:xue && flag:ruinsEast",
+      "text": "啟動另一側的石台，打開大迴廊的石門。",
+      "goal": "ruinsWest",
+      "goalSpot": "moonPlate"
     },
     {
       "if": "flag:ruinsWest && flag:ruinsEast",
-      "text": "穿過石門，前往遺跡深處的[red]祭壇[/]。"
+      "text": "穿過石門，前往遺跡深處的[red]祭壇[/]。",
+      "goal": "ruinsAltar",
+      "goalSpot": "guardianFight"
     },
     {
       "if": "flag:guardianDefeated",
-      "text": "回[gold]砂岩城[/]找薩德老先生。"
+      "text": "回[gold]砂岩城[/]找薩德老先生。",
+      "goal": "sandstoneCity"
     },
     {
       "if": "flag:chapter3Done",
-      "text": "前往北方荒原的[red]魔王城[/]。"
+      "text": "前往北方荒原的[red]魔王城[/]。",
+      "goal": "castleGate"
     },
     {
       "if": "flag:chapter3Done && flag:castleOpen == 0",
-      "text": "穿過北方荒原，前往[red]魔王城[/]。"
+      "text": "穿過北方荒原，前往[red]魔王城[/]。",
+      "goal": "castleGate"
     },
     {
       "if": "flag:castleOpen",
-      "text": "熄滅東塔與地下墓室的黑色火炬，打開王座之門。"
+      "text": "熄滅東塔與地下墓室的黑色火炬，打開王座之門。",
+      "goal": "castleTower",
+      "goalSpot": "towerTorch"
     },
     {
-      "if": "flag:castleOpen && (flag:towerTorch || flag:cryptTorch)",
-      "text": "還有一處黑色火炬。熄滅它，打開王座之門。"
+      "if": "flag:castleOpen && flag:towerTorch",
+      "text": "還有一處黑色火炬。熄滅它，打開王座之門。",
+      "goal": "castleCrypt",
+      "goalSpot": "cryptTorch"
+    },
+    {
+      "if": "flag:castleOpen && flag:cryptTorch",
+      "text": "還有一處黑色火炬。熄滅它，打開王座之門。",
+      "goal": "castleTower",
+      "goalSpot": "towerTorch"
     },
     {
       "if": "flag:towerTorch && flag:cryptTorch",
-      "text": "前往[red]王座之間[/]，打倒魔王。"
+      "text": "前往[red]王座之間[/]，打倒魔王。",
+      "goal": "throneRoom",
+      "goalSpot": "demonKingFight"
     },
     {
       "if": "flag:demonKingDefeated",
-      "text": "回到[gold]晨曦鎮[/]。"
+      "text": "回到[gold]晨曦鎮[/]。",
+      "goal": "dawnTown"
     },
     {
       "if": "flag:gameCleared",

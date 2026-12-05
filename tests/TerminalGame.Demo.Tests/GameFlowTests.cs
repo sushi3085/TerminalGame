@@ -108,6 +108,9 @@ public sealed class GameFlowTests : IDisposable
         Assert.Equal(3, game.session.inventory.count("potion"));
         Assert.Equal(1, game.session.flags["introDone"]);
         Assert.IsType<LocationScene>(app.currentScene);
+        Assert.Contains("目標 進入低語森林", screen);
+        press(Key.Down, Key.Down, Key.Down, Key.Down, Key.Down, Key.Down, Key.Down); // past the seven spots
+        Assert.Contains("▶ 前往低語森林・入口 ★", screen); // the objective points into the woods
     }
 
     [Fact]

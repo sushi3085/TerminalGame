@@ -15,6 +15,30 @@ public class ContentTests
     }
 
     [Fact]
+    public void everyObjectiveExceptTheLastPointsSomewhereReachable()
+    {
+        ContentDb db = ContentDb.loadDirectory(Path.Combine(AppContext.BaseDirectory, "content"));
+        IReadOnlyList<JournalEntryDef> objectives = db.journal.objectives;
+
+        // Breadth-first over every exit, ignoring conditions: the story opens them, the map must connect them.
+        HashSet<string> reachable = new() { db.newGame!.location };
+        Queue<string> queue = new(reachable);
+        while (queue.TryDequeue(out string? id))
+        {
+            foreach (ExitDef exit in db.location(id).exits.Where(e => reachable.Add(e.to)))
+            {
+                queue.Enqueue(exit.to);
+            }
+        }
+
+        foreach (JournalEntryDef objective in objectives.Take(objectives.Count - 1))
+        {
+            Assert.True(objective.goal is not null, $"objective '{objective.text}' has no goal");
+            Assert.Contains(objective.goal, reachable);
+        }
+    }
+
+    [Fact]
     public void parsesDefinitions()
     {
         ContentDb db = TestContent.load();

@@ -441,6 +441,34 @@ public sealed class ContentDb
             requireCondition(entry.@if, journalFile);
         }
 
+        foreach (JournalEntryDef entry in journal.objectives)
+        {
+            string owner = $"{journalFile}: objective '{entry.text}'";
+            if (entry.goal is null)
+            {
+                if (entry.goalSpot is not null)
+                {
+                    errors.Add($"{owner}: goalSpot needs a goal");
+                }
+
+                continue;
+            }
+
+            if (!locationMap.TryGetValue(entry.goal, out LocationDef? goal))
+            {
+                errors.Add($"{owner}: unknown goal location '{entry.goal}'");
+            }
+            else if (entry.goalSpot is not null && goal.spots.All(s => s.script != entry.goalSpot))
+            {
+                errors.Add($"{owner}: no spot at '{entry.goal}' runs '{entry.goalSpot}'");
+            }
+        }
+
+        foreach (JournalEntryDef entry in journal.chronicle.Where(e => e.goal is not null || e.goalSpot is not null))
+        {
+            errors.Add($"{journalFile}: chronicle entry '{entry.text}' cannot have a goal");
+        }
+
         HashSet<string> banterIds = new();
         foreach (BanterDef banter in banterList)
         {

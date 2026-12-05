@@ -11,9 +11,9 @@ public class StoryTests
     private const string journal = """
         {
           "objectives": [
-            { "text": "Talk to the elder." },
-            { "if": "flag:metElder", "text": "Explore the woods." },
-            { "if": "flag:caveOpen", "text": "Enter the cave." }
+            { "text": "Talk to the elder.", "goal": "town", "goalSpot": "elder" },
+            { "if": "flag:metElder", "text": "Explore the woods.", "goal": "woods" },
+            { "if": "flag:caveOpen", "text": "Enter the cave.", "goal": "cave" }
           ],
           "chronicle": [
             { "if": "flag:metElder", "text": "Met the elder." },
@@ -157,10 +157,51 @@ public class StoryTests
     }
 
     [Fact]
+    public void guidancePointsAtTheGoalSpotOrTheNextExitOnTheWay()
+    {
+        GameSession s = session();
+        LocationDef town = s.currentLocation();
+        LocationDef woods = s.content.location("woods");
+
+        (ExitDef? exit, SpotDef? spot) = s.guidance(town);
+        Assert.Null(exit);
+        Assert.Equal("elder", spot?.script);
+
+        s.flags["metElder"] = 1;
+        Assert.Equal("woods", s.guidance(town).exit?.to);
+        Assert.Equal((null, null), s.guidance(woods)); // already there, no spot to point at
+
+        s.flags["caveOpen"] = 1;
+        Assert.Equal("town", s.guidance(woods).exit?.to); // woods → town → cave
+        Assert.Equal("cave", s.guidance(town).exit?.to);
+    }
+
+    [Fact]
+    public void noGuidanceWhileTheWayIsClosed()
+    {
+        GameSession s = session();
+        s.flags["metElder"] = 1;
+        LocationDef woods = s.content.location("woods");
+
+        Assert.Null(s.nextExitToward(woods, "cave")); // the cave exit needs flag:caveOpen
+        s.flags["caveOpen"] = 1;
+        Assert.Equal("town", s.nextExitToward(woods, "cave")?.to);
+    }
+
+    [Fact]
     public void brokenStoryReferencesAreReported()
     {
         Dictionary<string, string> files = TestContent.files();
-        files[ContentDb.journalFile] = """{ "objectives": [ { "if": "flag:x ==", "text": "?" } ] }""";
+        files[ContentDb.journalFile] = """
+            {
+              "objectives": [
+                { "if": "flag:x ==", "text": "?" },
+                { "text": "far away", "goal": "moon" },
+                { "text": "wrong spot", "goal": "woods", "goalSpot": "elder" }
+              ],
+              "chronicle": [ { "text": "with a goal", "goal": "town" } ]
+            }
+            """;
         files[ContentDb.banterFile] = """
             [
               { "id": "a", "script": "nope" },
@@ -172,6 +213,9 @@ public class StoryTests
         ContentException ex = Assert.Throws<ContentException>(() => ContentDb.parse(files));
 
         Assert.Contains(ex.errors, e => e.StartsWith(ContentDb.journalFile));
+        Assert.Contains(ex.errors, e => e.Contains("unknown goal location 'moon'"));
+        Assert.Contains(ex.errors, e => e.Contains("no spot at 'woods' runs 'elder'"));
+        Assert.Contains(ex.errors, e => e.Contains("chronicle entry 'with a goal' cannot have a goal"));
         Assert.Contains(ex.errors, e => e.Contains("banter 'a': unknown script 'nope'"));
         Assert.Contains(ex.errors, e => e.Contains("duplicate banter id 'a'"));
         Assert.Contains(ex.errors, e => e.Contains("banter 'a': unknown location 'moon'"));

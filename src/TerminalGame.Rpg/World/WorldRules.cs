@@ -31,6 +31,63 @@ public static class WorldRules
         return session.content.location(exit.to);
     }
 
+    /// <summary>
+    /// The exit to take from <paramref name="from"/> to get closer to <paramref name="goalId"/>: the first step of a
+    /// shortest route (breadth-first search over the exits the party can see right now). Null when already there or
+    /// when no visible route exists (the way is still closed by the story).
+    /// </summary>
+    public static ExitDef? nextExitToward(this GameSession session, LocationDef from, string goalId)
+    {
+        if (from.id == goalId)
+        {
+            return null;
+        }
+
+        Dictionary<string, ExitDef> firstStep = new();
+        Queue<LocationDef> queue = new();
+        HashSet<string> seen = new() { from.id };
+        queue.Enqueue(from);
+        while (queue.Count > 0)
+        {
+            LocationDef here = queue.Dequeue();
+            foreach (ExitDef exit in session.visibleExits(here))
+            {
+                if (!seen.Add(exit.to))
+                {
+                    continue;
+                }
+
+                ExitDef step = ReferenceEquals(here, from) ? exit : firstStep[here.id];
+                if (exit.to == goalId)
+                {
+                    return step;
+                }
+
+                firstStep[exit.to] = step;
+                queue.Enqueue(session.content.location(exit.to));
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Where the current objective points from here: the exit to take, or (at the goal) the spot to visit.</summary>
+    public static (ExitDef? exit, SpotDef? spot) guidance(this GameSession session, LocationDef here)
+    {
+        if (session.currentObjectiveEntry() is not { goal: string goal } objective)
+        {
+            return (null, null);
+        }
+
+        if (goal != here.id)
+        {
+            return (session.nextExitToward(here, goal), null);
+        }
+
+        SpotDef? spot = objective.goalSpot is null ? null : session.visibleSpots(here).FirstOrDefault(s => s.script == objective.goalSpot);
+        return (null, spot);
+    }
+
     /// <summary>Rolls for a random battle; <paramref name="forced"/> skips the encounter-rate check (searching the area).</summary>
     public static EncounterDef? rollEncounter(this GameSession session, LocationDef location, bool forced = false)
     {

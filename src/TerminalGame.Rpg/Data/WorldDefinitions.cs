@@ -75,6 +75,12 @@ public sealed record JournalEntryDef
 {
     public string? @if { get; init; }
     public required string text { get; init; }
+
+    /// <summary>Objectives only: the location to head for. The UI marks the next exit on the way there.</summary>
+    public string? goal { get; init; }
+
+    /// <summary>Objectives only: the script of the spot to visit once at <see cref="goal"/> (marked in the UI).</summary>
+    public string? goalSpot { get; init; }
 }
 
 /// <summary>
