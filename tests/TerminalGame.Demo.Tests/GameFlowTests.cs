@@ -76,10 +76,34 @@ public sealed class GameFlowTests : IDisposable
 
     private List<string> pressEnterUntil(string text) => pressEnterUntil(() => screen.Contains(text));
 
-    /// <summary>True when a location's action menu is waiting for input (no message, popup or other scene on top).</summary>
-    private bool atActions() => app.currentScene is LocationScene scene && scene.focusedWidget is MenuList && !scene.hasModal;
+    /// <summary>
+    /// True when a location waits for the player — walking the map or in the command menu — with no message, popup or
+    /// other scene on top.
+    /// </summary>
+    private bool atActions() => app.currentScene is LocationScene scene && !scene.hasModal && (scene.isWalking || scene.focusedWidget is MenuList);
 
-    private List<string> pressEnterUntilActions(string selected) => pressEnterUntil(() => atActions() && screen.Contains("▶ " + selected));
+    private LocationScene location => Assert.IsType<LocationScene>(app.currentScene);
+
+    /// <summary>X / Esc while walking opens the command menu (spots, exits, searching…).</summary>
+    private void openMenu()
+    {
+        if (location.isWalking)
+        {
+            press(Key.Escape);
+        }
+
+        Assert.IsType<MenuList>(location.focusedWidget);
+    }
+
+    /// <summary>Waits for the location, opens its command menu and checks which entry the cursor is on.</summary>
+    private List<string> pressEnterUntilActions(string selected)
+    {
+        List<string> screens = pressEnterUntil(atActions);
+        openMenu();
+        screens.Add(screen);
+        Assert.True(screen.Contains("▶ " + selected), $"expected '▶ {selected}':\n{screen}");
+        return screens;
+    }
 
     /// <summary>Starts at <paramref name="locationId"/> with the intro already seen.</summary>
     private GameSession startAt(string locationId, params string[] flags)
@@ -108,6 +132,9 @@ public sealed class GameFlowTests : IDisposable
         Assert.Equal(3, game.session.inventory.count("potion"));
         Assert.Equal(1, game.session.flags["introDone"]);
         Assert.IsType<LocationScene>(app.currentScene);
+        Assert.Contains("目標 進入低語森林", screen);
+        press(Key.Down, Key.Down, Key.Down, Key.Down, Key.Down, Key.Down, Key.Down); // past the seven spots
+        Assert.Contains("▶ 前往低語森林・入口 ★", screen); // the objective points into the woods
     }
 
     [Fact]
@@ -134,7 +161,7 @@ public sealed class GameFlowTests : IDisposable
         session.party[0].hp = 1;
         session.gold = 80;
 
-        press(Key.Down, Key.Down, Key.Down);
+        press(Key.Down, Key.Down, Key.Down, Key.Enter); // 四處探索
         List<string> screens = pressEnterUntilActions("長老家");
 
         Assert.Contains(screens, s => s.Contains("全員倒下了"));
@@ -166,6 +193,102 @@ public sealed class GameFlowTests : IDisposable
         Assert.Equal(42, loaded.gold);
         Assert.Equal("dawnTown", loaded.respawnLocationId);
         Assert.Equal(3, loaded.party[0].level);
+    }
+
+    [Fact]
+    public void returnWingFromThePartyMenuWalksBackToTheLastInn()
+    {
+        GameSession session = startAt("woodsPath");
+        session.inventory.entries.ToList().ForEach(e => session.inventory.remove(e.itemId, e.count));
+        session.inventory.add("returnWing");
+        pressEnterUntil(atActions);
+
+        press(Key.Tab, Key.Enter); // 道具
+        Assert.Contains("歸途之羽 x1", screen);
+        press(Key.Enter);
+        pressEnterUntil("回到晨曦鎮？");
+        press(Key.Enter); // 是
+        List<string> screens = pressEnterUntil(atActions);
+
+        Assert.Contains(screens, s => s.Contains("把隊伍帶回了晨曦鎮"));
+        Assert.Equal("dawnTown", session.locationId);
+        Assert.False(session.inventory.has("returnWing"));
+        Assert.Equal("dawnTown", ((LocationScene)app.currentScene!).place.id);
+    }
+
+    // ── Walking ──────────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void walkingOntoAnExitTravelsAndArrivesBesideTheWayBack()
+    {
+        GameSession session = startAt("hunterHut");
+        pressEnterUntil(atActions);
+        Assert.True(location.isWalking);
+        Assert.Equal(new(9, 6), location.partyPosition);
+
+        press(Key.Down);
+        Assert.Equal(new(9, 7), location.partyPosition);
+        press(Key.Down); // the door
+        pressEnterUntil(atActions);
+
+        Assert.Equal("woodsPath", session.locationId);
+        Assert.Equal("woodsPath", location.place.id);
+        Assert.Equal(new(34, 7), location.partyPosition); // just inside the path's hut exit
+        Assert.True(location.isWalking);
+    }
+
+    [Fact]
+    public void wallsAndPeopleBlockAndEnterExaminesWhatIsInFront()
+    {
+        GameSession session = startAt("hunterHut");
+        pressEnterUntil(atActions);
+
+        press(Key.Up, Key.Up, Key.Up, Key.Up, Key.Up); // up to the wall with the map on it
+        Assert.Equal(new(9, 1), location.partyPosition);
+        press(Key.Up); // bumping only turns to face it
+        Assert.Equal(new(9, 1), location.partyPosition);
+        Assert.Contains("▶ 看牆上的地圖", screen);
+
+        press(Key.Enter);
+        List<string> screens = pressEnterUntil(atActions);
+
+        Assert.Equal(1, session.flags["sawHutMap"]);
+        Assert.True(location.isWalking);
+        Assert.Equal(new(9, 1), location.partyPosition);
+    }
+
+    [Fact]
+    public void theCommandMenuOpensWithXAndClosesBackToWalking()
+    {
+        startAt("hunterHut");
+        pressEnterUntil(atActions);
+
+        press(Key.Escape);
+        Assert.IsType<MenuList>(location.focusedWidget);
+        Assert.Contains("▶ 躺在床上休息", screen);
+
+        press(Key.Escape);
+        Assert.True(location.isWalking);
+    }
+
+    [Fact]
+    public void walkingInTheWildsLeadsToRandomBattles()
+    {
+        GameSession session = startAt("woodsEdge");
+        session.party[0].gainExp(3000);
+        pressEnterUntil(atActions);
+
+        int steps = 0;
+        for (; steps < 400 && app.currentScene is LocationScene; steps++)
+        {
+            press(steps / 3 % 2 == 0 ? Key.Right : Key.Left);
+        }
+
+        Assert.IsType<BattleScene>(app.currentScene);
+        Assert.True(steps >= 4, "no battle during the first few steps");
+        pressEnterUntil(atActions);
+        Assert.True(location.isWalking);
+        Assert.Equal("woodsEdge", session.locationId);
     }
 
     [Fact]
@@ -232,8 +355,10 @@ public sealed class GameFlowTests : IDisposable
         GameSession session = startAt("woodsClearing", "sawTracks");
         session.party[0].gainExp(3000);
 
-        List<string> screens = pressEnterUntil(() => atActions() && screen.Contains("隊伍閒聊"));
+        List<string> screens = pressEnterUntil(atActions);
+        openMenu();
 
+        Assert.Contains("隊伍閒聊", screen);
         Assert.Contains(screens, s => s.Contains("琳加入了隊伍"));
         Assert.Contains(screens, s => s.Contains("野狼 A") && s.Contains("野狼 B"));
         Assert.Equal(new[] { "hero", "rin" }, session.party.Select(m => m.def.id));
@@ -245,6 +370,7 @@ public sealed class GameFlowTests : IDisposable
     private void act(string label)
     {
         pressEnterUntil(atActions);
+        openMenu();
         for (int i = 0; i < 12 && !screen.Contains("▶ " + label); i++)
         {
             press(Key.Down);
@@ -314,6 +440,9 @@ public sealed class GameFlowTests : IDisposable
 
         act("進入沉船洞窟");
         act("往船艙深處");
+        pressEnterUntil(atActions);
+        openMenu();
+        Assert.Contains("調查淹水的樓梯", screen);
         Assert.DoesNotContain("走下樓梯", screen);
         act("往側艙");
         act("轉動生鏽的絞盤");
@@ -350,6 +479,8 @@ public sealed class GameFlowTests : IDisposable
         act("往東方沙漠");
         act("前往砂岩城");
         pressEnterUntil(atActions); // the gate guard
+        openMenu();
+        Assert.Contains("學者館", screen);
         Assert.DoesNotContain("往月影綠洲", screen);
 
         act("學者館");
@@ -375,6 +506,9 @@ public sealed class GameFlowTests : IDisposable
         act("往月影綠洲");
         act("前往熾熱遺跡");
         act("進入遺跡");
+        pressEnterUntil(atActions);
+        openMenu();
+        Assert.Contains("調查封印的石門", screen);
         Assert.DoesNotContain("穿過石門", screen);
         act("往西側通道");
         act("按下月之石台");
@@ -446,6 +580,8 @@ public sealed class GameFlowTests : IDisposable
         act("熄滅黑色火炬");
         act("打開蒙塵的長箱");
         act("回大廳");
+        pressEnterUntil(atActions);
+        openMenu();
         Assert.DoesNotContain("走向王座之間", screen);
         act("往地下墓室");
         act("熄滅黑色火炬");
@@ -487,6 +623,32 @@ public sealed class GameFlowTests : IDisposable
         Assert.Same(battle, app.currentScene);
         Assert.Contains("指令", screen);
         Assert.Equal(BattleOutcome.Ongoing, battle.outcome);
+    }
+
+    [Fact]
+    public void aFallenEnemyFadesOutInsteadOfVanishingAtOnce()
+    {
+        GameSession session = game.startNew();
+        session.party[0].gainExp(5000);
+        app.pushScene(new EmptyScene());
+        BattleScene battle = new(game, ["slime"]);
+        app.pushScene(battle);
+        bool atCommands() => battle.focusedWidget is MenuList && !battle.hasModal;
+        for (int round = 0; round < 10; round++)
+        {
+            pressEnterUntil(atCommands);
+            backend.queueKeys(Key.Enter); // 攻擊 (one enemy: no target to pick)
+            app.step(0);
+            if (screen.Contains("HP 0/32"))
+            {
+                Assert.Contains("_.---._", screen); // the killing blow: flashing, then fading — still there
+                pump();
+                Assert.DoesNotContain("_.---._", screen);
+                return;
+            }
+        }
+
+        Assert.Fail("the slime never fell:\n" + screen);
     }
 
     [Fact]
@@ -558,6 +720,7 @@ public sealed class GameFlowTests : IDisposable
         GameSession session = startAt("woodsClearing", "sawTracks", "metRin");
         session.addMember("rin", 4);
         pressEnterUntil(atActions);
+        openMenu();
         Assert.Contains("隊伍閒聊 !", screen);
 
         act("隊伍閒聊");

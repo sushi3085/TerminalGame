@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using TerminalGame.Rpg.Script;
+using TerminalGame.Rpg.World;
 
 namespace TerminalGame.Rpg.Data;
 
@@ -49,6 +50,7 @@ public sealed class ContentDb
     private readonly Dictionary<string, CharacterDef> characterMap;
     private readonly Dictionary<string, EnemyDef> enemyMap;
     private readonly Dictionary<string, LocationDef> locationMap;
+    private readonly Dictionary<string, LocationMap> walkableMaps = new();
     private readonly Dictionary<string, ShopDef> shopMap;
     private readonly Dictionary<string, IReadOnlyList<ScriptCommandDef>> scriptMap;
     private readonly List<BanterDef> banterList;
@@ -91,6 +93,9 @@ public sealed class ContentDb
     public bool hasItem(string id) => itemMap.ContainsKey(id);
     public bool hasCharacter(string id) => characterMap.ContainsKey(id);
     public bool hasLocation(string id) => locationMap.ContainsKey(id);
+
+    /// <summary>The parsed walkable map of a location, or null when it is menu-only (no <see cref="LocationDef.map"/>).</summary>
+    public LocationMap? mapOf(string locationId) => walkableMaps.GetValueOrDefault(locationId);
 
     public static ContentDb loadDirectory(string directory)
     {
@@ -207,6 +212,10 @@ public sealed class ContentDb
         foreach (SkillDef skill in skillMap.Values)
         {
             checkEffect(skill.effect, $"skill '{skill.id}'");
+            if (skill.effect.kind == EffectKind.Return)
+            {
+                errors.Add($"skill '{skill.id}': Return is an item-only effect");
+            }
         }
 
         foreach (ItemDef item in itemMap.Values)
@@ -331,6 +340,102 @@ public sealed class ContentDb
         validateWorld(errors, requireItem);
     }
 
+    /// <summary>Checks a location's walkable map and, if it is sound, keeps the parsed <see cref="LocationMap"/>.</summary>
+    private void checkMap(LocationDef location, string owner, List<string> errors)
+    {
+        List<(string at, string what, bool conditional)> markers = location.exits.Where(e => e.at is not null)
+            .Select(e => (e.at!, $"exit to '{e.to}'", e.@if is not null))
+            .Concat(location.spots.Where(s => s.at is not null).Select(s => (s.at!, $"spot '{s.label}'", s.@if is not null)))
+            .ToList();
+        if (location.map.Count == 0)
+        {
+            if (markers.Count > 0)
+            {
+                errors.Add($"{owner}: 'at' needs a map");
+            }
+
+            return;
+        }
+
+        int before = errors.Count;
+        for (int y = 0; y < location.map.Count; y++)
+        {
+            foreach (char c in location.map[y].Where(c => !LocationMap.isKnown(c)).Distinct())
+            {
+                errors.Add($"{owner}: unknown map character '{c}' in row {y}");
+            }
+        }
+
+        LocationMap map = new(location.map);
+        if (location.map.Sum(row => row.Count(c => c == LocationMap.startMarker)) != 1)
+        {
+            errors.Add($"{owner}: the map needs exactly one '{LocationMap.startMarker}'");
+        }
+
+        foreach (ExitDef exit in location.exits.Where(e => e.at is null))
+        {
+            errors.Add($"{owner}: exit to '{exit.to}' has no 'at' on the map");
+        }
+
+        foreach (SpotDef spot in location.spots.Where(s => s.at is null))
+        {
+            errors.Add($"{owner}: spot '{spot.label}' has no 'at' on the map");
+        }
+
+        foreach ((string at, string what, _) in markers)
+        {
+            if (at.Length != 1 || !LocationMap.isMarker(at[0]))
+            {
+                errors.Add($"{owner}: {what}: 'at' must be one character A–Z or 0–9");
+            }
+            else if (map.tilesOf(at[0]).Count == 0)
+            {
+                errors.Add($"{owner}: {what}: marker '{at}' is not on the map");
+            }
+        }
+
+        // Several owners may share a marker only as story alternatives (each with a condition), e.g. a sealed door
+        // that becomes an exit: the first visible exit wins, then the first visible spot.
+        foreach (IGrouping<string, (string at, string what, bool conditional)> shared in markers.GroupBy(m => m.at).Where(g => g.Count() > 1 && g.Any(m => !m.conditional)))
+        {
+            errors.Add($"{owner}: marker '{shared.Key}' is used by {string.Join(" and ", shared.Select(m => m.what))}");
+        }
+
+        foreach (char marker in map.markers.Where(m => markers.All(x => x.at != m.ToString())))
+        {
+            errors.Add($"{owner}: map marker '{marker}' belongs to no exit or spot");
+        }
+
+        if (errors.Count > before || map.start is not GridPoint start)
+        {
+            return;
+        }
+
+        // Everything must be reachable on foot from '@' (with every exit and spot open), and so must the place the
+        // party appears when it walks in through each exit.
+        HashSet<string> exitMarkers = location.exits.Select(e => e.at!).ToHashSet();
+        HashSet<GridPoint> reachable = MapRules.reachableFrom(map, start, m => exitMarkers.Contains(m.ToString()));
+        foreach ((string at, string what, _) in markers)
+        {
+            bool isExit = exitMarkers.Contains(at);
+            bool ok = map.tilesOf(at[0]).Any(t => isExit ? reachable.Contains(t) : t.neighbors().Any(reachable.Contains));
+            if (!ok)
+            {
+                errors.Add($"{owner}: {what} cannot be reached on foot from '{LocationMap.startMarker}'");
+            }
+        }
+
+        foreach (ExitDef exit in location.exits)
+        {
+            if (MapRules.entryBeside(map, exit.at![0]) is not GridPoint entry || !reachable.Contains(entry))
+            {
+                errors.Add($"{owner}: exit to '{exit.to}' has no walkable tile beside it to arrive on");
+            }
+        }
+
+        walkableMaps[location.id] = map;
+    }
+
     private void validateWorld(List<string> errors, Func<string, string, bool> requireItem)
     {
         void requireScript(string id, string owner)
@@ -430,11 +535,41 @@ public sealed class ContentDb
             {
                 errors.Add($"{owner}: encounterRate must be within 0–1");
             }
+
+            checkMap(location, owner, errors);
         }
 
         foreach (JournalEntryDef entry in journal.objectives.Concat(journal.chronicle))
         {
             requireCondition(entry.@if, journalFile);
+        }
+
+        foreach (JournalEntryDef entry in journal.objectives)
+        {
+            string owner = $"{journalFile}: objective '{entry.text}'";
+            if (entry.goal is null)
+            {
+                if (entry.goalSpot is not null)
+                {
+                    errors.Add($"{owner}: goalSpot needs a goal");
+                }
+
+                continue;
+            }
+
+            if (!locationMap.TryGetValue(entry.goal, out LocationDef? goal))
+            {
+                errors.Add($"{owner}: unknown goal location '{entry.goal}'");
+            }
+            else if (entry.goalSpot is not null && goal.spots.All(s => s.script != entry.goalSpot))
+            {
+                errors.Add($"{owner}: no spot at '{entry.goal}' runs '{entry.goalSpot}'");
+            }
+        }
+
+        foreach (JournalEntryDef entry in journal.chronicle.Where(e => e.goal is not null || e.goalSpot is not null))
+        {
+            errors.Add($"{journalFile}: chronicle entry '{entry.text}' cannot have a goal");
         }
 
         HashSet<string> banterIds = new();

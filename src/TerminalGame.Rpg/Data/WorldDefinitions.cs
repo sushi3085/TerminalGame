@@ -22,6 +22,12 @@ public sealed record ExitDef
 
     /// <summary>Shown only while this holds.</summary>
     public string? @if { get; init; }
+
+    /// <summary>The marker character of this exit's tiles on the location's map (see <c>World.LocationMap</c>).</summary>
+    public string? at { get; init; }
+
+    /// <summary>How the exit's tiles look on the map; empty = an arrow at a map edge, a doorway inside.</summary>
+    public string glyph { get; init; } = "";
 }
 
 public sealed record SpotDef
@@ -29,6 +35,12 @@ public sealed record SpotDef
     public required string label { get; init; }
     public required string script { get; init; }
     public string? @if { get; init; }
+
+    /// <summary>The marker character of this spot's tiles on the location's map.</summary>
+    public string? at { get; init; }
+
+    /// <summary>How the spot looks on the map: one wide character (人, 箱, 店…) or two narrow ones. Empty = "？".</summary>
+    public string glyph { get; init; } = "";
 }
 
 public sealed record EncounterDef
@@ -55,6 +67,9 @@ public sealed record LocationDef
 
     public IReadOnlyList<string> art { get; init; } = [];
 
+    /// <summary>The walkable layout, one string per row (see <c>World.LocationMap</c> for the legend). Empty = menu only.</summary>
+    public IReadOnlyList<string> map { get; init; } = [];
+
     /// <summary>Name of a color theme the UI applies here (forest, town, cave…). Empty = default.</summary>
     public string palette { get; init; } = "";
 
@@ -75,6 +90,12 @@ public sealed record JournalEntryDef
 {
     public string? @if { get; init; }
     public required string text { get; init; }
+
+    /// <summary>Objectives only: the location to head for. The UI marks the next exit on the way there.</summary>
+    public string? goal { get; init; }
+
+    /// <summary>Objectives only: the script of the spot to visit once at <see cref="goal"/> (marked in the UI).</summary>
+    public string? goalSpot { get; init; }
 }
 
 /// <summary>

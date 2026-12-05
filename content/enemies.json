@@ -463,9 +463,9 @@
     "name": "深潭水蛇",
     "level": 13,
     "stats": {
-      "maxHp": 1250,
+      "maxHp": 1050,
       "maxMp": 120,
-      "attack": 44,
+      "attack": 46,
       "defense": 16,
       "magic": 38,
       "speed": 12
@@ -826,7 +826,7 @@
     "name": "遺跡守衛",
     "level": 17,
     "stats": {
-      "maxHp": 3400,
+      "maxHp": 3100,
       "maxMp": 200,
       "attack": 76,
       "defense": 30,
@@ -1050,9 +1050,9 @@
     "name": "魔王",
     "level": 22,
     "stats": {
-      "maxHp": 2600,
+      "maxHp": 2250,
       "maxMp": 300,
-      "attack": 72,
+      "attack": 78,
       "defense": 36,
       "magic": 52,
       "speed": 15
@@ -1102,11 +1102,11 @@
     "name": "魔王・真身",
     "level": 24,
     "stats": {
-      "maxHp": 2300,
+      "maxHp": 1950,
       "maxMp": 400,
-      "attack": 76,
+      "attack": 84,
       "defense": 34,
-      "magic": 60,
+      "magic": 63,
       "speed": 18
     },
     "exp": 5000,

@@ -63,6 +63,14 @@ public sealed class ScreenBuffer
         return true;
     }
 
+    /// <summary>An independent copy (for snapshots such as the "before" screen of a scene transition).</summary>
+    public ScreenBuffer copy()
+    {
+        ScreenBuffer clone = new(width, height);
+        Array.Copy(cells, clone.cells, cells.Length);
+        return clone;
+    }
+
     /// <summary>
     /// Stores a cell verbatim, bypassing glyph-width bookkeeping. Only for mirrors of an already-valid buffer
     /// (the renderer's "what the terminal shows" copy).

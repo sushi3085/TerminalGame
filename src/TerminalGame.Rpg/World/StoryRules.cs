@@ -8,8 +8,10 @@ namespace TerminalGame.Rpg.World;
 public static class JournalRules
 {
     /// <summary>The last objective (in story order) whose condition holds; null when none does.</summary>
-    public static string? currentObjective(this GameSession session) =>
-        session.content.journal.objectives.LastOrDefault(o => Condition.check(o.@if, session))?.text;
+    public static string? currentObjective(this GameSession session) => session.currentObjectiveEntry()?.text;
+
+    public static JournalEntryDef? currentObjectiveEntry(this GameSession session) =>
+        session.content.journal.objectives.LastOrDefault(o => Condition.check(o.@if, session));
 
     public static IReadOnlyList<string> chronicle(this GameSession session) =>
         session.content.journal.chronicle.Where(e => Condition.check(e.@if, session)).Select(e => e.text).ToList();

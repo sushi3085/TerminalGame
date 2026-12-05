@@ -82,9 +82,14 @@ public class BalanceTests
         return session;
     }
 
-    private static double winRate(Func<int, GameSession> build, string[] enemies, AutoPolicy policy)
+    private static double winRate(Func<int, GameSession> build, string[] enemies, AutoPolicy policy) =>
+        fight(build, enemies, policy).winRate;
+
+    /// <summary>Win rate and the average number of rounds of the won battles.</summary>
+    private static (double winRate, double rounds) fight(Func<int, GameSession> build, string[] enemies, AutoPolicy policy)
     {
         int wins = 0;
+        int winningRounds = 0;
         for (int seed = 0; seed < runs; seed++)
         {
             GameSession session = build(seed);
@@ -95,11 +100,19 @@ public class BalanceTests
                 engine.execute(engine.currentActor!.side == Side.Party ? policy.decide(engine, session) : engine.decideEnemyAction());
             }
 
-            wins += engine.outcome == BattleOutcome.Victory ? 1 : 0;
+            if (engine.outcome == BattleOutcome.Victory)
+            {
+                wins++;
+                winningRounds += engine.round;
+            }
         }
 
-        return wins / (double)runs;
+        return (wins / (double)runs, wins == 0 ? 0 : winningRounds / (double)wins);
     }
+
+    /// <summary>M4: boss fights at the expected level should last about 12–15 rounds (they used to run to ~19).</summary>
+    private static void assertBossLength(double rounds, string name) =>
+        Assert.True(rounds is >= 11 and <= 16, $"{name} lasts {rounds:F1} rounds at the expected level (target 12–15)");
 
     [Theory]
     [InlineData("woodsEdge")]
@@ -129,13 +142,14 @@ public class BalanceTests
     {
         (string, int, string[])[] at(int level) =>
             [("hero", level, ["bronzeSword", "leatherArmor"]), ("rin", level, ["longBow", "clothTunic", "leatherCap"])];
-        string[] fight = ["venomShroom", "forestLord", "venomShroom"];
+        string[] battle = ["venomShroom", "forestLord", "venomShroom"];
 
-        double expected = winRate(seed => party(seed, at(7)), fight, new AutoPolicy());
-        double low = winRate(seed => party(seed, at(5)), fight, new AutoPolicy());
+        (double expected, double rounds) = fight(seed => party(seed, at(7)), battle, new AutoPolicy());
+        double low = winRate(seed => party(seed, at(5)), battle, new AutoPolicy());
 
         Assert.True(expected >= 0.8, $"boss at Lv7: {expected:P0}");
         Assert.True(low <= 0.6, $"boss at Lv5 should be a real risk: {low:P0}");
+        assertBossLength(rounds, "forest lord");
     }
 
     [Fact]
@@ -147,7 +161,7 @@ public class BalanceTests
             ("rin", level, ["compositeBow", "rangerVest", "ironHelm"]),
             ("bal", level, ["ironAxe", "chainMail", "leatherCap", "shellShield"]),
         ];
-        string[] fight = ["bloodLeech", "deepSerpent", "bloodLeech"];
+        string[] battle = ["bloodLeech", "deepSerpent", "bloodLeech"];
         GameSession stocked(int seed, int level)
         {
             GameSession session = party(seed, at(level));
@@ -157,11 +171,12 @@ public class BalanceTests
             return session;
         }
 
-        double expected = winRate(seed => stocked(seed, 12), fight, new AutoPolicy());
-        double low = winRate(seed => stocked(seed, 10), fight, new AutoPolicy());
+        (double expected, double rounds) = fight(seed => stocked(seed, 12), battle, new AutoPolicy());
+        double low = winRate(seed => stocked(seed, 10), battle, new AutoPolicy());
 
         Assert.True(expected >= 0.75, $"serpent at Lv12: {expected:P0}");
         Assert.True(low <= 0.6, $"serpent at Lv10 should be a real risk: {low:P0}");
+        assertBossLength(rounds, "serpent");
     }
 
     [Fact]
@@ -174,7 +189,7 @@ public class BalanceTests
             ("bal", level, ["warHammer", "steelPlate", "ironHelm", "guardianShield"]),
             ("xue", level, ["crystalStaff", "priestRobe", "sandTurban", "frostRing"]),
         ];
-        string[] fight = ["fireSpirit", "ruinGuardian", "fireSpirit"];
+        string[] battle = ["fireSpirit", "ruinGuardian", "fireSpirit"];
         GameSession stocked(int seed, int level)
         {
             GameSession session = party(seed, at(level));
@@ -184,11 +199,12 @@ public class BalanceTests
             return session;
         }
 
-        double expected = winRate(seed => stocked(seed, 16), fight, new AutoPolicy());
-        double low = winRate(seed => stocked(seed, 14), fight, new AutoPolicy());
+        (double expected, double rounds) = fight(seed => stocked(seed, 16), battle, new AutoPolicy());
+        double low = winRate(seed => stocked(seed, 14), battle, new AutoPolicy());
 
         Assert.True(expected >= 0.75, $"guardian at Lv16: {expected:P0}");
         Assert.True(low <= 0.6, $"guardian at Lv14 should be a real risk: {low:P0}");
+        assertBossLength(rounds, "guardian");
     }
 
     [Fact]
@@ -201,7 +217,7 @@ public class BalanceTests
             ("bal", level, ["titanAxe", "mithrilMail", "ironHelm", "dragonShield"]),
             ("xue", level, ["sageStaff", "mysticRobe", "sandTurban", "frostRing"]),
         ];
-        string[] fight = ["shadowKnight", "demonKing", "shadowKnight"];
+        string[] battle = ["shadowKnight", "demonKing", "shadowKnight"];
         GameSession stocked(int seed, int level)
         {
             GameSession session = party(seed, at(level));
@@ -212,10 +228,11 @@ public class BalanceTests
             return session;
         }
 
-        double expected = winRate(seed => stocked(seed, 19), fight, new AutoPolicy());
-        double low = winRate(seed => stocked(seed, 17), fight, new AutoPolicy());
+        (double expected, double rounds) = fight(seed => stocked(seed, 19), battle, new AutoPolicy());
+        double low = winRate(seed => stocked(seed, 17), battle, new AutoPolicy());
 
         Assert.True(expected >= 0.7, $"demon king at Lv19: {expected:P0}");
         Assert.True(low <= 0.5, $"demon king at Lv17 should be a real risk: {low:P0}");
+        assertBossLength(rounds, "demon king");
     }
 }
