@@ -25,8 +25,16 @@ public sealed class BattleScene : Scene
         public ProgressBar hp { get; } = hp;
     }
 
-    /// <summary>Solo: name, HP bar, MP bar. Party of 2+: one compact text line per member (bars are null).</summary>
-    private sealed record MemberView(Combatant combatant, Label name, ProgressBar? hp, ProgressBar? mp);
+    /// <summary>
+    /// Solo: name, HP bar and MP bar on three rows. Party of 2+: one row per member — name, a compact HP bar and an
+    /// "MP n + statuses" label (<see cref="info"/>; <see cref="mp"/> is null).
+    /// </summary>
+    private sealed record MemberView(Combatant combatant, Label name, ProgressBar hp, ProgressBar? mp, Label? info);
+
+    /// <summary>Columns of a party row: "▶艾倫 " + HP bar + " MP 100 毒".</summary>
+    private const int rowNameWidth = 6;
+
+    private const int rowHpWidth = 11;
 
     private readonly GameSession session;
     private readonly BattleEngine engine;
@@ -82,18 +90,28 @@ public sealed class BattleScene : Scene
         foreach (Combatant member in engine.party)
         {
             Label name = new();
-            partyPanel.add(name);
             if (solo)
             {
+                partyPanel.add(name);
                 ProgressBar hp = Ui.hpBar(member.hp, member.stats.maxHp);
                 ProgressBar mp = Ui.mpBar(member.mp, member.stats.maxMp);
                 partyPanel.add(hp);
                 partyPanel.add(mp);
-                memberViews.Add(new MemberView(member, name, hp, mp));
+                memberViews.Add(new MemberView(member, name, hp, mp, null));
             }
             else
             {
-                memberViews.Add(new MemberView(member, name, null, null));
+                name.layoutWidth = Length.cells(rowNameWidth);
+                ProgressBar hp = Ui.hpBar(member.hp, member.stats.maxHp);
+                hp.caption = "";
+                hp.layoutWidth = Length.cells(rowHpWidth);
+                Label info = new() { layoutWidth = Length.fill() };
+                StackPanel row = new(Orientation.Horizontal) { layoutHeight = Length.cells(1) };
+                row.add(name);
+                row.add(hp);
+                row.add(info);
+                partyPanel.add(row);
+                memberViews.Add(new MemberView(member, name, hp, null, info));
             }
         }
 
@@ -156,18 +174,16 @@ public sealed class BattleScene : Scene
             (int hp, int mp) = shown[c];
             string marker = ReferenceEquals(c, engine.currentActor) && c.side == Side.Party ? "[gold]▶[/]" : " ";
             string statuses = StatusText.tags(shownStatuses[c]);
-            if (view.hp is not null && view.mp is not null)
+            view.hp.value = hp;
+            if (view.mp is not null)
             {
-                view.hp.value = hp;
                 view.mp.value = mp;
                 view.name.setText(hp > 0 ? $"[gold]{c.name}[/]{statuses}" : $"[dim]{c.name}[/]");
                 continue;
             }
 
-            int maxHp = c.stats.maxHp;
-            string hpColor = hp <= 0 ? "dim" : hp * 4 <= maxHp ? "red" : hp * 2 <= maxHp ? "gold" : "white";
-            string name = hp > 0 ? $"[gold]{c.name}[/]" : $"[dim]{c.name}[/]";
-            view.name.setText($"{marker}{name} [{hpColor}]{hp,3}/{maxHp,-3}[/] [dim]MP[/] {mp,3}{statuses}");
+            view.name.setText(marker + (hp > 0 ? $"[gold]{c.name}[/]" : $"[dim]{c.name}[/]"));
+            view.info!.setText($" [dim]MP[/] {mp,3}{statuses}");
         }
     }
 
@@ -250,7 +266,7 @@ public sealed class BattleScene : Scene
                     // Level-ups raise max HP/MP; show the live values and maxima from here on.
                     foreach (MemberView view in memberViews)
                     {
-                        view.hp?.maximum = view.combatant.stats.maxHp;
+                        view.hp.maximum = view.combatant.stats.maxHp;
                         view.mp?.maximum = view.combatant.stats.maxMp;
                         shown[view.combatant] = (view.combatant.hp, view.combatant.mp);
                     }
