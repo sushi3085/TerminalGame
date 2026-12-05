@@ -50,9 +50,9 @@
 
 1. 套用佇列中的場景變更（push / pop / replace）。
 2. 偵測終端機尺寸；變了就重建 buffer、通知場景、讓渲染器全量重畫。
-3. `backend.pollKeys` 取出按鍵 → `KeyMap` 解析成 `GameAction` → 派送給頂層場景。
-4. `scene.tick(dt)`：更新 widget 動畫（打字機等），然後 `onUpdate`。
-5. 清空 frame buffer，由下往上渲染可見場景（透明場景會露出下層）。
+3. `backend.pollKeys` 取出按鍵 → `KeyMap` 解析成 `GameAction` → 派送給頂層場景（轉場進行中則丟棄，Ctrl+C 除外）。
+4. `scene.tick(dt)`：先跑 `timers`，再更新 widget 動畫（打字機等），然後 `onUpdate`。
+5. 清空 frame buffer，由下往上渲染可見場景（透明場景會露出下層）；轉場中再把舊畫面快照與新畫面混合（見 §9）。
 6. `FrameRenderer` 與「終端機目前顯示的內容」做差異比較，產生最小的 ANSI 位元組流，**一次寫出**。
 
 場景變更採**延遲套用**：場景可以在自己的 `onKey` / `onUpdate` 裡安全地呼叫 `pushScene`，不會在迭代中修改堆疊。
@@ -146,6 +146,13 @@ for 每個 cell（略過 continuation）:
 
 `Scene` 有 `onEnter / onExit / onPause / onResume / onUpdate / onKey / onResize`。`isTransparent` 的場景（暫停選單、狀態面板）會讓下層場景仍被繪製（但不更新、不收輸入）。`replaceScene` 只觸發被換掉者的 `onExit` 與新場景的 `onEnter`，下層維持暫停——這點曾有 bug，見測試 `sceneLifecycleFollowsStackOperations`。
 
+### 計時器與轉場
+
+- **`Scene.timers`**：`after(秒, 動作)`、`sequence((秒, 動作)…)`、`cancelAll()`。只在場景是頂層、會 `tick` 時前進；回呼裡新增的計時器下一次 `update` 才會算（避免 0 秒計時器無限迴圈）。用途是純畫面的演出（受擊閃爍、淡出），遊戲流程仍由訊息與按鍵推進，因此 headless 測試不必等動畫。
+- **`Transition`**：`fade`（舊畫面變暗→新畫面變亮）、`wipe`（新畫面由左掃入）、`stripes`（奇偶列從兩側交錯進入，戰鬥開始用）。`pushScene / popScene / replaceScene` 的第二個參數。開始時複製上一幀當快照（`ScreenBuffer.copy`），之後每幀新場景照常渲染，再由 `Transition.compose` 逐格挑選來源；全形字以左半格的來源為準，另一半被切掉的全形字改成空白，維持「沒有孤立接續格」的不變式。轉場期間丟棄按鍵，避免連按 Enter 跳過下一個畫面的第一則訊息。
+- **`TileMap`**：可捲動的格子地圖（每格預設 2 欄寬，剛好一個全形字）。widget 不懂遊戲：每幀對可見範圍呼叫 `tileAt(Point) → Tile(glyph, style)`，由呼叫端疊上玩家、NPC、高亮；鏡頭讓 `focus` 置中並停在地圖邊緣，地圖比視窗小時置中。
+- **`ArtBlock.tint / offset`**：整塊圖改色（閃白、染紅、變暗）與位移（晃動），不必重新解析 markup。
+
 ### 對話框（`DialogueBox`）
 
 - 逐字顯示：以「累積時間 − 每字成本」推進，標點後額外停頓（`punctuationPause`）；`charsPerSecond <= 0` 為即時顯示。
@@ -184,7 +191,7 @@ Demo 的 `--snapshot` 參數用同樣方式在沒有 TTY 的環境印出整段�
 - `Console.ReadKey` 一次一個 `char`，輸入法組字（IME）與 surrogate pair（emoji）無法輸入。
 - 尺寸變化以輪詢偵測（每幀讀 `Console.WindowWidth/Height`），而非 `SIGWINCH`；最多延遲一幀。
 - 差異比較對整個 buffer 是 O(寬×高)/幀；80×24 下可忽略，超大視窗可改用髒區域追蹤。
-- 後續可做：`TextInput`、`Grid`、轉場效果（淡入／橫掃）、tween/計時器、`Tilemap` widget（地圖探索）、存讀檔。
+- 後續可做：`TextInput`、`Grid`、數值 tween（目前演出用離散的計時器步驟）、`TileMap` 的多圖層／視野遮蔽。（轉場、計時器、`TileMap` 已在 M4 完成；存讀檔在 Rpg 層。）
 
 ## 12. 命名慣例
 
