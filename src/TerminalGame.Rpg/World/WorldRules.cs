@@ -96,6 +96,12 @@ public static class WorldRules
             return null;
         }
 
+        return session.pickEncounter(location);
+    }
+
+    /// <summary>One of the location's encounters, by weight.</summary>
+    public static EncounterDef pickEncounter(this GameSession session, LocationDef location)
+    {
         int roll = session.random.Next(location.encounters.Sum(e => e.weight));
         foreach (EncounterDef encounter in location.encounters)
         {

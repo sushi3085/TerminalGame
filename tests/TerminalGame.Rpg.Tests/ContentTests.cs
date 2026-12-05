@@ -21,7 +21,7 @@ public class ContentTests
         IReadOnlyList<JournalEntryDef> objectives = db.journal.objectives;
 
         // Breadth-first over every exit, ignoring conditions: the story opens them, the map must connect them.
-        HashSet<string> reachable = new() { db.newGame!.location };
+        HashSet<string> reachable = new() { db.newGame!.location! };
         Queue<string> queue = new(reachable);
         while (queue.TryDequeue(out string? id))
         {
