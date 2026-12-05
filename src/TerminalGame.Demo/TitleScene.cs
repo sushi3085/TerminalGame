@@ -63,7 +63,7 @@ public sealed class TitleScene : Scene
         {
             case 0:
                 game.startNew();
-                application!.replaceScene(new LocationScene(game));
+                application!.replaceScene(new LocationScene(game), Transition.fade());
                 break;
             case 1:
                 continueGame();
@@ -89,7 +89,7 @@ public sealed class TitleScene : Scene
             return;
         }
 
-        application!.replaceScene(new LocationScene(game, openingMessage: "[dim]（冒險繼續……）[/]"));
+        application!.replaceScene(new LocationScene(game, openingMessage: "[dim]（冒險繼續……）[/]"), Transition.fade());
     }
 
     private void showMessage(string title, string markup)

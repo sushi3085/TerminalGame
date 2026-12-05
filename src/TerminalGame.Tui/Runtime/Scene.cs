@@ -28,6 +28,9 @@ public abstract class Scene
 
     public bool hasModal => modals.Count > 0;
 
+    /// <summary>One-shot timers for short effects; ticked with the scene, before its widgets.</summary>
+    public Timers timers { get; } = new();
+
     public virtual void onEnter()
     {
     }
@@ -111,6 +114,7 @@ public abstract class Scene
 
     internal void tick(double deltaSeconds)
     {
+        timers.update(deltaSeconds);
         root?.update(deltaSeconds);
         foreach (ModalEntry entry in modals.ToArray())
         {

@@ -184,6 +184,20 @@ public class BorderAndLabelTests
         string[] rows = TestHelpers.renderRows(art, 8, 4);
         Assert.Equal(new[] { "        ", "  ##    ", "  ####  ", "        " }, rows);
     }
+
+    [Fact]
+    public void artBlockTintRecolorsTheGlyphsAndOffsetShiftsThem()
+    {
+        ArtBlock art = new("[red]#[/] #") { tint = Color.white, offset = new Point(1, 0) };
+        ScreenBuffer buffer = TestHelpers.renderToBuffer(art, 5, 1);
+        Assert.Equal("  # #", buffer.rowToString(0));
+        Assert.Equal(Color.white, buffer.get(2, 0).style.foreground);
+        Assert.Equal(Color.white, buffer.get(4, 0).style.foreground);
+
+        art.tint = Color.transparent;
+        buffer = TestHelpers.renderToBuffer(art, 5, 1);
+        Assert.Equal(Color.red, buffer.get(2, 0).style.foreground);
+    }
 }
 
 public class ProgressBarTests

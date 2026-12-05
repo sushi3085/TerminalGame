@@ -19,6 +19,15 @@ public sealed class ArtBlock : Widget
 
     public Style style { get; set; }
 
+    /// <summary>
+    /// When set, every non-blank glyph is drawn in this color instead of its own (a hit flash, a heal glow, a
+    /// fade-out). <see cref="Color.transparent"/> (the default) keeps the art's colors.
+    /// </summary>
+    public Color tint { get; set; } = Color.transparent;
+
+    /// <summary>Shifts the art by this many cells from its aligned position (a shake when something is hit).</summary>
+    public Point offset { get; set; }
+
     /// <summary>Replaces the art. Each line is trimmed of trailing spaces only; markup colors are honored.</summary>
     public void setArt(string markup)
     {
@@ -66,10 +75,24 @@ public sealed class ArtBlock : Widget
             _ => 0,
         };
 
+        left += offset.x;
+        top += offset.y;
         Style baseStyle = effectiveTheme.text.overlay(style);
         for (int row = 0; row < lines.Length; row++)
         {
-            canvas.drawLine(left, top + row, lines[row], baseStyle);
+            if (tint.isTransparent)
+            {
+                canvas.drawLine(left, top + row, lines[row], baseStyle);
+                continue;
+            }
+
+            int x = left;
+            foreach (StyledGlyph glyph in lines[row].glyphs)
+            {
+                Style glyphStyle = baseStyle.overlay(glyph.style);
+                canvas.putGlyph(x, top + row, glyph.text, glyph.width, glyph.isSpace ? glyphStyle : glyphStyle with { foreground = tint });
+                x += glyph.width;
+            }
         }
     }
 }

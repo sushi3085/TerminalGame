@@ -23,6 +23,12 @@ public sealed class BattleScene : Scene
         public Label name { get; } = name;
         public ArtBlock art { get; } = art;
         public ProgressBar hp { get; } = hp;
+
+        /// <summary>Set once the art has started fading out (or is gone) after the enemy fell.</summary>
+        public bool fallen { get; set; }
+
+        /// <summary>Bumped whenever a new effect starts on this column; older effects' timers then do nothing.</summary>
+        public int effect { get; set; }
     }
 
     /// <summary>
@@ -159,11 +165,17 @@ public sealed class BattleScene : Scene
             view.hp.value = hp;
             if (hp <= 0)
             {
-                view.art.setArt("");
+                if (!view.fallen)
+                {
+                    view.fallen = true;
+                    fadeOut(view);
+                }
+
                 view.name.setText($"[dim]{enemy.name}[/]");
             }
             else
             {
+                view.fallen = false;
                 view.name.setText($"[red b]{enemy.name}[/]  Lv.{enemy.def.level}{StatusText.tags(shownStatuses[enemy])}");
             }
         }
@@ -228,9 +240,15 @@ public sealed class BattleScene : Scene
             {
                 case DamageEvent d:
                     shown[d.target] = (d.remainingHp, shown[d.target].mp);
+                    if (d.amount > 0)
+                    {
+                        flash(d.target, hitColor, shake: true);
+                    }
+
                     break;
                 case PoisonDamageEvent p:
                     shown[p.target] = (p.remainingHp, shown[p.target].mp);
+                    flash(p.target, poisonColor, shake: false);
                     break;
                 case StatusAppliedEvent s when !shownStatuses[s.target].Contains(s.kind):
                     shownStatuses[s.target].Add(s.kind);
@@ -243,13 +261,18 @@ public sealed class BattleScene : Scene
                     break;
                 case HealEvent h:
                     shown[h.target] = (h.remainingHp, shown[h.target].mp);
+                    flash(h.target, healColor, shake: false);
                     break;
                 case ReviveEvent r:
                     shown[r.target] = (r.remainingHp, shown[r.target].mp);
+                    flash(r.target, healColor, shake: false);
                     break;
                 case PhaseChangedEvent p:
                     EnemyView column = enemyViews.First(v => v.combatant == p.previous);
                     column.combatant = p.next;
+                    column.effect++; // stop the previous phase's fade-out
+                    column.art.tint = Color.transparent;
+                    column.art.offset = default;
                     column.art.setArt(string.Join("\n", p.next.def.art));
                     column.art.layoutHeight = Length.cells(Math.Max(1, p.next.def.art.Count));
                     column.hp.maximum = p.next.stats.maxHp;
@@ -278,13 +301,88 @@ public sealed class BattleScene : Scene
         syncBars();
     }
 
+    private static readonly Color hitColor = Color.rgb(255, 80, 70);
+    private static readonly Color poisonColor = Color.rgb(170, 90, 220);
+    private static readonly Color healColor = Color.rgb(110, 230, 120);
+
+    /// <summary>
+    /// Hit feedback, purely cosmetic (driven by <see cref="Scene.timers"/>, never delaying the battle): an enemy's art
+    /// blinks white then <paramref name="color"/> and shakes; a party member's name lights up in that color.
+    /// </summary>
+    private void flash(Combatant target, Color color, bool shake)
+    {
+        if (enemyViews.FirstOrDefault(v => v.combatant == target) is EnemyView view)
+        {
+            if (view.fallen && shown[target].hp <= 0)
+            {
+                return;
+            }
+
+            int effect = ++view.effect;
+            ArtBlock art = view.art;
+            void at(double time, Color tint, int dx) => timers.after(time, () =>
+            {
+                if (view.effect == effect)
+                {
+                    art.tint = tint;
+                    art.offset = new Point(dx, 0);
+                }
+            });
+
+            int jolt = shake ? 1 : 0;
+            at(0, Color.white, jolt);
+            at(0.06, color, -jolt);
+            at(0.12, Color.white, jolt);
+            at(0.18, color, 0);
+            at(0.3, Color.transparent, 0);
+            return;
+        }
+
+        if (memberViews.FirstOrDefault(v => v.combatant == target) is MemberView member)
+        {
+            Label name = member.name;
+            name.style = Style.of(Color.black, color, TextAttributes.Bold);
+            timers.after(0.25, () => name.style = default);
+        }
+    }
+
+    /// <summary>A fallen enemy's art darkens over a third of a second, then disappears.</summary>
+    private void fadeOut(EnemyView view)
+    {
+        int effect = ++view.effect;
+        ArtBlock art = view.art;
+        art.tint = Color.white; // the killing blow still lands visibly
+        double[] shades = [0.85, 0.6, 0.38, 0.2];
+        for (int i = 0; i < shades.Length; i++)
+        {
+            Color tint = Color.black.lerp(hitColor, shades[i]);
+            timers.after(0.06 + i * 0.08, () =>
+            {
+                if (view.effect == effect)
+                {
+                    art.tint = tint;
+                    art.offset = default;
+                }
+            });
+        }
+
+        timers.after(0.06 + shades.Length * 0.08, () =>
+        {
+            if (view.effect == effect)
+            {
+                art.setArt("");
+                art.tint = Color.transparent;
+            }
+        });
+    }
+
     /// <summary>Runs enemy turns until it is a party member's turn or the battle is over.</summary>
     private void continueBattle()
     {
         if (engine.outcome != BattleOutcome.Ongoing)
         {
             finished?.Invoke(engine.outcome);
-            application!.popScene();
+            application!.popScene(Transition.fade(0.3));
             return;
         }
 

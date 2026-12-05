@@ -137,7 +137,7 @@ public sealed class LocationScene : Scene
         if (session.locationId != location.id)
         {
             // Moved from the party menu (歸途之羽).
-            application!.replaceScene(new LocationScene(game, openingMessage: $"（羽毛化作一道光，把隊伍帶回了{session.currentLocation().name}。）"));
+            application!.replaceScene(new LocationScene(game, openingMessage: $"（羽毛化作一道光，把隊伍帶回了{session.currentLocation().name}。）"), Transition.fade());
             return;
         }
 
@@ -430,7 +430,7 @@ public sealed class LocationScene : Scene
     {
         string from = location.id;
         session.travel(exit);
-        application!.replaceScene(new LocationScene(game, rollEncounterOnArrival: !walked, cameFrom: from));
+        application!.replaceScene(new LocationScene(game, rollEncounterOnArrival: !walked, cameFrom: from), Transition.fade(0.3));
     }
 
     private void explore()
@@ -484,7 +484,7 @@ public sealed class LocationScene : Scene
     {
         BattleScene battle = new(game, enemyIds, canEscape, location.palette);
         battle.finished += outcome => onResumeAction = outcome == BattleOutcome.Defeat ? onDefeat : () => after(outcome);
-        application!.pushScene(battle);
+        application!.pushScene(battle, Transition.stripes());
     }
 
     private void onDefeat()
@@ -492,7 +492,7 @@ public sealed class LocationScene : Scene
         int lost = session.applyDefeat();
         string where = session.currentLocation().name;
         string message = $"……醒來時，你已經回到了{where}。" + (lost > 0 ? $"\n[dim](失去了 {lost} G)[/]" : "");
-        application!.replaceScene(new LocationScene(game, openingMessage: message));
+        application!.replaceScene(new LocationScene(game, openingMessage: message), Transition.fade());
     }
 
     // ── Scripts ──────────────────────────────────────────────────────────────────────────────
@@ -516,7 +516,7 @@ public sealed class LocationScene : Scene
                 if (travelPending)
                 {
                     travelPending = false;
-                    application!.replaceScene(new LocationScene(game));
+                    application!.replaceScene(new LocationScene(game), Transition.fade());
                     return;
                 }
 

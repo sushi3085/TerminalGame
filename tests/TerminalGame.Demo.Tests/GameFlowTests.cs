@@ -626,6 +626,32 @@ public sealed class GameFlowTests : IDisposable
     }
 
     [Fact]
+    public void aFallenEnemyFadesOutInsteadOfVanishingAtOnce()
+    {
+        GameSession session = game.startNew();
+        session.party[0].gainExp(5000);
+        app.pushScene(new EmptyScene());
+        BattleScene battle = new(game, ["slime"]);
+        app.pushScene(battle);
+        bool atCommands() => battle.focusedWidget is MenuList && !battle.hasModal;
+        for (int round = 0; round < 10; round++)
+        {
+            pressEnterUntil(atCommands);
+            backend.queueKeys(Key.Enter); // 攻擊 (one enemy: no target to pick)
+            app.step(0);
+            if (screen.Contains("HP 0/32"))
+            {
+                Assert.Contains("_.---._", screen); // the killing blow: flashing, then fading — still there
+                pump();
+                Assert.DoesNotContain("_.---._", screen);
+                return;
+            }
+        }
+
+        Assert.Fail("the slime never fell:\n" + screen);
+    }
+
+    [Fact]
     public void partyPanelKeepsThreeDigitMpApartFromItsLabel()
     {
         GameSession session = game.startNew();

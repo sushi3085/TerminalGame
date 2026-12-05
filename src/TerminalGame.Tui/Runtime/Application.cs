@@ -39,6 +39,9 @@ public sealed class Application : IDisposable
     private ScreenBuffer frame;
     private Size lastSize;
     private bool running;
+    private Transition? transition;
+    private ScreenBuffer? transitionFrom;
+    private double transitionElapsed;
 
     public Application(ITerminalBackend backend, ApplicationOptions? options = null)
     {
@@ -59,14 +62,27 @@ public sealed class Application : IDisposable
 
     public bool isRunning => running;
 
-    public void pushScene(Scene scene) => pendingChanges.Enqueue(() => doPush(scene));
+    /// <summary>True while a <see cref="Transition"/> plays; keys are dropped meanwhile.</summary>
+    public bool isTransitioning => transition is not null;
+
+    /// <param name="transition">Optional effect from the current screen to the new scene.</param>
+    public void pushScene(Scene scene, Transition? transition = null) => pendingChanges.Enqueue(() =>
+    {
+        beginTransition(transition);
+        doPush(scene);
+    });
 
     /// <summary>Removes the top scene; the application quits when the stack becomes empty.</summary>
-    public void popScene() => pendingChanges.Enqueue(doPop);
+    public void popScene(Transition? transition = null) => pendingChanges.Enqueue(() =>
+    {
+        beginTransition(transition);
+        doPop();
+    });
 
     /// <summary>Swaps the top scene. Scenes below it stay paused, so they see no lifecycle calls.</summary>
-    public void replaceScene(Scene scene) => pendingChanges.Enqueue(() =>
+    public void replaceScene(Scene scene, Transition? transition = null) => pendingChanges.Enqueue(() =>
     {
+        beginTransition(transition);
         exitTop();
         enter(scene);
     });
@@ -127,6 +143,12 @@ public sealed class Application : IDisposable
 
         keyBuffer.Clear();
         backend.pollKeys(keyBuffer);
+        if (transition is not null)
+        {
+            // Nobody should act on a screen that is still being swapped in; Ctrl+C still quits.
+            keyBuffer.RemoveAll(k => !(options.quitOnCtrlC && k.isCtrl('c')));
+        }
+
         foreach (KeyEvent raw in keyBuffer)
         {
             KeyEvent keyEvent = raw with { action = options.keyMap.resolve(raw) };
@@ -140,10 +162,24 @@ public sealed class Application : IDisposable
         }
 
         currentScene?.tick(deltaSeconds);
+        transitionElapsed += deltaSeconds;
         renderFrame();
     }
 
     public void Dispose() => backend.leave();
+
+    /// <summary>Snapshots what is on screen now; the next frames mix it with the new scene.</summary>
+    private void beginTransition(Transition? next)
+    {
+        if (next is null || next.seconds <= 0 || scenes.Count == 0)
+        {
+            return;
+        }
+
+        transitionFrom = transition is null || transitionFrom is null ? frame.copy() : transitionFrom;
+        transition = next;
+        transitionElapsed = 0;
+    }
 
     private void applyPendingChanges()
     {
@@ -229,6 +265,24 @@ public sealed class Application : IDisposable
         for (int i = first; i < scenes.Count; i++)
         {
             scenes[i].renderTo(canvas);
+        }
+
+        if (transition is not null)
+        {
+            double progress = transitionElapsed / transition.seconds;
+            if (progress >= 1 || transitionFrom is null || transitionFrom.width != frame.width || transitionFrom.height != frame.height)
+            {
+                transition = null;
+                transitionFrom = null;
+            }
+            else
+            {
+                ScreenBuffer live = frame.copy();
+                transition.compose(transitionFrom, frame, progress);
+                backend.write(renderer.render(frame));
+                frame = live; // the next transition (if one starts now) begins from the real screen, not the mix
+                return;
+            }
         }
 
         backend.write(renderer.render(frame));
